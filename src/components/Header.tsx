@@ -16,6 +16,7 @@ interface HeaderProps {
   onOpenChangelog?: () => void;
   onOpenPro?: () => void;
   onOpenProfile?: (guid?: string) => void;
+  onOpenSettings?: () => void;
   onOpenAdmin?: () => void;
   onOpenAuthModal?: () => void;
 }
@@ -121,6 +122,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenChangelog,
   onOpenPro,
   onOpenProfile,
+  onOpenSettings,
+  onOpenAdmin,
   onOpenAdmin: _onOpenAdmin,
   onOpenAuthModal,
 }) => {
@@ -411,9 +414,35 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-expanded={userDropdownOpen}
                 aria-haspopup="menu"
                 aria-label="User account menu"
-                className="relative flex items-center justify-center w-8 h-8 sm:w-11 sm:h-11 bg-[#000000] hover:bg-white/[0.06] border border-[#222228] hover:border-white transition-all rounded-none cursor-pointer overflow-hidden p-0 focus-visible:ring-1 focus-visible:ring-white shrink-0"
+                className="relative flex items-center gap-2.5 h-8 sm:h-11 px-1 sm:px-3 bg-[#000000] hover:bg-white/[0.06] border border-[#222228] hover:border-white transition-all rounded-none cursor-pointer overflow-hidden focus-visible:ring-1 focus-visible:ring-white shrink-0"
               >
-                <UserAvatar user={userSession} size={18} className="w-4 h-4 sm:w-5 sm:h-5 text-[#FFFFFF]" imgClassName="w-full h-full object-cover" />
+                <div className="w-6 h-6 sm:w-7 sm:h-7 bg-[#090909] border border-[#1A1A1F] flex items-center justify-center shrink-0 overflow-hidden">
+                  <UserAvatar user={userSession} size={16} className="w-4 h-4 text-[#FFFFFF]" imgClassName="w-full h-full object-cover" />
+                </div>
+                <div className="hidden sm:flex flex-col items-start text-left leading-none gap-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-mono font-bold text-white max-w-[100px] truncate">
+                      {userSession.nickname}
+                    </span>
+                    <span
+                      className={`px-1 py-0.5 text-[9px] font-mono font-bold leading-none ${
+                        Boolean(userSession?.isPro || String(userSession?.plan || '').toLowerCase() === 'pro')
+                          ? 'bg-[#FF5500] text-black'
+                          : 'bg-[#1A1A1F] text-[#929292]'
+                      }`}
+                    >
+                      {Boolean(userSession?.isPro || String(userSession?.plan || '').toLowerCase() === 'pro') ? 'PRO' : 'FREE'}
+                    </span>
+                  </div>
+                  {userSession.faceit_connected && (userSession.level || userSession.elo) && (
+                    <span className="text-[10px] font-mono text-[#929292]">
+                      {userSession.level ? `LVL ${userSession.level}` : ''}
+                      {userSession.level && userSession.elo ? ' · ' : ''}
+                      {userSession.elo ? `${userSession.elo} ELO` : ''}
+                    </span>
+                  )}
+                </div>
+                <ChevronDown className="hidden sm:block w-3 h-3 text-[#929292] shrink-0" />
               </button>
             ) : (
               <button
@@ -439,20 +468,37 @@ export const Header: React.FC<HeaderProps> = ({
                 className="absolute right-0 top-full mt-2 w-60 sm:w-64 max-w-[calc(100vw-2rem)] bg-[#090909] border border-[#1A1A1F] rounded-none shadow-2xl p-4 flex flex-col gap-3 z-50 animate-fade-in"
               >
                 {/* Profile Header */}
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 pb-2 border-b border-[#1A1A1F]">
                   <div className="w-9 h-9 rounded-none bg-[#000000] border border-[#222228] overflow-hidden shrink-0 flex items-center justify-center">
                     <UserAvatar user={userSession} size={18} className="w-4.5 h-4.5 text-[#FFFFFF]" imgClassName="w-full h-full object-cover" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="font-semibold text-white text-sm truncate leading-snug">
-                      {userSession.nickname}
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-semibold text-white text-sm truncate leading-snug">
+                        {userSession.nickname}
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 text-[9px] font-mono font-bold leading-none ${
+                          Boolean(userSession?.isPro || String(userSession?.plan || '').toLowerCase() === 'pro')
+                            ? 'bg-[#FF5500] text-black'
+                            : 'bg-[#1A1A1F] text-[#929292]'
+                        }`}
+                      >
+                        {Boolean(userSession?.isPro || String(userSession?.plan || '').toLowerCase() === 'pro') ? 'PRO' : 'FREE'}
+                      </span>
                     </div>
+                    {userSession.faceit_connected && (userSession.level || userSession.elo) && (
+                      <div className="text-[11px] font-mono text-[#929292] mt-0.5">
+                        {userSession.level ? `FACEIT LVL ${userSession.level}` : 'FACEIT'}
+                        {userSession.elo ? ` · ${userSession.elo} ELO` : ''}
+                      </div>
+                    )}
                   </div>
                 </div>
 
                 {/* Navigation Links */}
                 <div className="flex flex-col gap-2">
-                  {/* 1. My Profile (White Button) */}
+                  {/* 1. My Public Profile (/id/:nickname) */}
                   <button
                     type="button"
                     onClick={() => {
@@ -464,14 +510,7 @@ export const Header: React.FC<HeaderProps> = ({
                       if (onOpenProfile) {
                         onOpenProfile(profileSlug);
                       } else {
-                        try {
-                          const targetUrl = profileSlug ? `/id/${encodeURIComponent(profileSlug)}/` : '/profile';
-                          history.pushState(null, '', targetUrl);
-                          window.dispatchEvent(new CustomEvent('peekly:navigate'));
-                          window.dispatchEvent(new PopStateEvent('popstate'));
-                        } catch {
-                          window.location.href = profileSlug ? `/id/${encodeURIComponent(profileSlug)}/` : '/profile';
-                        }
+                        window.location.href = profileSlug ? `/id/${encodeURIComponent(profileSlug)}/` : '/';
                       }
                     }}
                     className="btn-brand-interactive h-10 gap-2 font-semibold text-sm"
@@ -479,6 +518,44 @@ export const Header: React.FC<HeaderProps> = ({
                     <DefaultUserAvatar size={14} className="w-3.5 h-3.5 shrink-0" />
                     <span>{myProfileLabelMap[currentLang] || 'My profile'}</span>
                   </button>
+
+                  {/* 2. Account Settings (/settings) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserDropdownOpen(false);
+                      setLangDropdownOpen(false);
+                      setInstallDropdownOpen(false);
+                      if (onOpenSettings) {
+                        onOpenSettings();
+                      } else {
+                        window.location.href = '/settings';
+                      }
+                    }}
+                    className="btn-brand-signout h-10 font-medium text-sm"
+                  >
+                    <span>{currentLang === 'ru' ? 'Настройки аккаунта' : 'Account settings'}</span>
+                  </button>
+
+                  {/* 3. Admin Panel (Owner only) */}
+                  {(userSession.nickname?.toLowerCase() === 'zeacvo' ||
+                    userSession.email?.toLowerCase() === 'zeacvo@icloud.com' ||
+                    userSession.role?.toUpperCase() === 'OWNER' ||
+                    userSession.role?.toUpperCase() === 'CEO') && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setUserDropdownOpen(false);
+                        setLangDropdownOpen(false);
+                        setInstallDropdownOpen(false);
+                        if (onOpenAdmin) onOpenAdmin();
+                        else window.location.href = '/admin';
+                      }}
+                      className="btn-brand-signout h-10 font-medium text-sm text-[#FF5500]"
+                    >
+                      <span>{currentLang === 'ru' ? 'Админ-панель' : 'Admin console'}</span>
+                    </button>
+                  )}
 
                   {/* 2. Peekly Pro */}
                   <button

@@ -14,6 +14,7 @@ import { onRequest as onAuthMeRequest } from './functions/api/auth/me.ts';
 import { onRequest as onAuthLogoutRequest } from './functions/api/auth/logout.ts';
 import { onRequest as onGoogleCallbackRequest } from './functions/api/auth/callback/google.ts';
 import { onRequestGet as onBySlugRequest } from './functions/api/users/by-slug/[slug].ts';
+import { onRequestGet as onPlayerStatsRequest } from './functions/api/player/[nickname]/stats.ts';
 import { onRequestGet as onUserProfileRequest } from './functions/api/users/profile.ts';
 import { onRequestGet as onOgProfileRequest } from './functions/api/og/profile.ts';
 import { onRequest as onSubscriptionStatusRequest } from './functions/api/subscription/status.ts';
@@ -84,6 +85,7 @@ function faceitOAuthDevPlugin(): Plugin {
           url.pathname === '/api/admin/grant-pro' ||
           url.pathname === '/api/billing/create-checkout' ||
           url.pathname === '/api/webhooks/billing' ||
+          url.pathname.startsWith('/api/player/') ||
           url.pathname.startsWith('/api/users/by-slug/')
         ) {
           try {
@@ -138,6 +140,11 @@ function faceitOAuthDevPlugin(): Plugin {
               response = await onUpdateProfileRequest({ request: webReq, env: {} });
             } else if (url.pathname === '/api/auth/delete-account') {
               response = await onDeleteAccountRequest({ request: webReq, env: {} });
+            } else if (url.pathname.startsWith('/api/player/') && url.pathname.endsWith('/stats')) {
+              const nickname = decodeURIComponent(
+                url.pathname.replace(/^\/api\/player\//, '').replace(/\/stats$/, '')
+              );
+              response = await onPlayerStatsRequest({ request: webReq, params: { nickname }, env: loadDevVars() });
             } else if (url.pathname.startsWith('/api/users/by-slug/')) {
               const slug = decodeURIComponent(url.pathname.replace('/api/users/by-slug/', ''));
               response = await onBySlugRequest({ request: webReq, params: { slug }, env: loadDevVars() });
