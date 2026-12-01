@@ -86,6 +86,7 @@ export const onRequestGet = async (context: EventContext): Promise<Response> => 
     const matches = profile?.matches ?? null;
     const country = profile?.country ? profile.country.toUpperCase() : null;
     const isOwner = profile?.role?.toUpperCase() === 'OWNER';
+    const isPro = Boolean(profile?.isPro || String(profile?.plan || '').toLowerCase() === 'pro');
     const levelAccent = getLevelAccent(level);
 
     const avatarDataUri = profile?.avatar ? await fetchSafeAvatarDataUri(profile.avatar) : null;
@@ -393,6 +394,24 @@ export const onRequestGet = async (context: EventContext): Promise<Response> => 
                                             children: 'FACEIT CS2',
                                           },
                                         },
+                                        ...(isPro
+                                          ? [
+                                              {
+                                                type: 'span',
+                                                props: {
+                                                  style: {
+                                                    backgroundColor: '#FF5500',
+                                                    border: '1px solid #FF5500',
+                                                    color: '#000000',
+                                                    fontSize: '14px',
+                                                    fontWeight: 700,
+                                                    padding: '5px 12px',
+                                                  },
+                                                  children: 'PRO',
+                                                },
+                                              },
+                                            ]
+                                          : []),
                                         ...(isOwner
                                           ? [
                                               {

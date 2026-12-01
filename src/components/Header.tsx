@@ -14,6 +14,7 @@ interface HeaderProps {
   onLanguageChange: (lang: Language) => void;
   onGoHome?: () => void;
   onOpenChangelog?: () => void;
+  onOpenPro?: () => void;
   onOpenProfile?: (guid?: string) => void;
   onOpenAdmin?: () => void;
   onOpenAuthModal?: () => void;
@@ -69,6 +70,10 @@ interface UserSession {
   faceit_connected?: boolean;
   faceit_nickname?: string | null;
   role?: string;
+  plan?: string;
+  isPro?: boolean;
+  isLifetime?: boolean;
+  proExpiresAt?: number | null;
 }
 
 function getStoredUser(): UserSession | null {
@@ -114,6 +119,7 @@ export const Header: React.FC<HeaderProps> = ({
   onLanguageChange,
   onGoHome,
   onOpenChangelog,
+  onOpenPro,
   onOpenProfile,
   onOpenAdmin: _onOpenAdmin,
   onOpenAuthModal,
@@ -296,6 +302,32 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center gap-2.5 sm:gap-4 md:gap-5 shrink-0">
           {/* Sub-container containing [История версий], [Язык], [Аватарка]: Dropdown spans from > to end of avatar */}
           <div className="relative flex items-center gap-2.5 sm:gap-4 md:gap-5 shrink-0" ref={userDropdownRef}>
+            {/* Peekly Pro Link / Badge (Desktop ONLY) */}
+            <button
+              type="button"
+              onClick={() => {
+                setLangDropdownOpen(false);
+                setUserDropdownOpen(false);
+                setInstallDropdownOpen(false);
+                if (onOpenPro) onOpenPro();
+                else window.location.href = '/pro';
+              }}
+              className={`header-desktop-item items-center gap-1.5 font-sans text-xs md:text-[13px] leading-none whitespace-nowrap transition-colors duration-150 cursor-pointer rounded-none shrink-0 active:scale-95 ${
+                Boolean(userSession?.isPro || String(userSession?.plan || '').toLowerCase() === 'pro')
+                  ? 'px-2 py-1 bg-[#090909] border border-[#FF5500] text-[#FF5500] font-mono font-bold hover:bg-[#FF5500] hover:text-black'
+                  : 'bg-transparent border-none p-0 text-neutral-400 hover:text-[#FF5500] font-medium'
+              }`}
+              aria-label="Peekly Pro"
+            >
+              <span>
+                {Boolean(userSession?.isPro || String(userSession?.plan || '').toLowerCase() === 'pro')
+                  ? 'PRO'
+                  : currentLang === 'ru'
+                  ? 'Peekly Pro'
+                  : 'Upgrade to Pro'}
+              </span>
+            </button>
+
             {/* Changelog Link (Desktop ONLY, using rock-solid .header-desktop-item) */}
             <button
               type="button"
@@ -448,7 +480,29 @@ export const Header: React.FC<HeaderProps> = ({
                     <span>{myProfileLabelMap[currentLang] || 'My profile'}</span>
                   </button>
 
-                  {/* 2. Changelog Link */}
+                  {/* 2. Peekly Pro */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserDropdownOpen(false);
+                      setLangDropdownOpen(false);
+                      setInstallDropdownOpen(false);
+                      if (onOpenPro) onOpenPro();
+                      else window.location.href = '/pro';
+                    }}
+                    className="w-full h-10 px-3 border border-[#FF5500]/60 bg-[#000000] hover:bg-[#FF5500] text-[#FF5500] hover:text-[#000000] font-mono font-bold text-xs flex items-center justify-between transition-colors rounded-none cursor-pointer"
+                  >
+                    <span>
+                      {Boolean(userSession?.isPro || String(userSession?.plan || '').toLowerCase() === 'pro')
+                        ? 'Peekly Pro'
+                        : currentLang === 'ru'
+                        ? 'Перейти на Pro'
+                        : 'Upgrade to Pro'}
+                    </span>
+                    <span className="px-1.5 py-0.5 bg-[#FF5500] text-black text-[10px]">PRO</span>
+                  </button>
+
+                  {/* 3. Changelog Link */}
                   <button
                     type="button"
                     onClick={() => {

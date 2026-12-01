@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build && node -e \"import('fs').then(fs => fs.copyFileSync('dist/index.html', 'dist/404.html'))\"",
     "lint": "oxlint",
-    "test": "node --experimental-strip-types --test test/i18n.test.js test/installUrl.test.js test/auth.test.js",
+    "test": "node --experimental-strip-types --test test/i18n.test.js test/installUrl.test.js test/auth.test.js test/pro.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

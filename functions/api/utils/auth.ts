@@ -18,6 +18,21 @@ export interface DbUser {
   country?: string | null;
   level?: number | null;
   elo?: number | null;
+  plan?: string | null;
+  pro_expires_at?: number | null;
+  is_lifetime?: number | null;
+  subscription_provider?: string | null;
+  subscription_id?: string | null;
+}
+
+export interface DbPlayerNote {
+  id: string;
+  author_user_id: string;
+  target_faceit_id: string;
+  target_nickname?: string | null;
+  tag?: string | null;
+  note_text?: string | null;
+  updated_at: number;
 }
 
 export interface DbSession {
@@ -65,6 +80,8 @@ export const memoryAuthUsers = new Map<string, DbUser>();
 export const memoryAuthSessions = new Map<string, DbSession>();
 export const memoryVerificationCodes = new Map<string, DbVerificationCode>();
 export const memoryEmailVerifications = new Map<string, DbEmailVerification>();
+export const memoryPlayerNotes = new Map<string, DbPlayerNote>();
+export const memoryBillingEvents = new Set<string>();
 
 export const isValidEmail = (email: string): boolean =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
@@ -151,10 +168,38 @@ export async function ensureAuthSchema(db?: D1Database): Promise<void> {
         expires_at INTEGER NOT NULL,
         attempts INTEGER DEFAULT 0
       )`,
+      `CREATE TABLE IF NOT EXISTS player_notes (
+        id TEXT PRIMARY KEY,
+        author_user_id TEXT NOT NULL,
+        target_faceit_id TEXT NOT NULL,
+        target_nickname TEXT,
+        tag TEXT,
+        note_text TEXT,
+        updated_at INTEGER NOT NULL,
+        UNIQUE(author_user_id, target_faceit_id)
+      )`,
+      `CREATE TABLE IF NOT EXISTS pro_badges_cache (
+        faceit_id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        nickname TEXT NOT NULL,
+        plan TEXT NOT NULL DEFAULT 'pro',
+        is_lifetime INTEGER NOT NULL DEFAULT 0,
+        pro_expires_at INTEGER NULL,
+        updated_at INTEGER NOT NULL
+      )`,
+      `CREATE TABLE IF NOT EXISTS billing_events (
+        event_id TEXT PRIMARY KEY,
+        provider TEXT,
+        user_id TEXT,
+        processed_at INTEGER NOT NULL
+      )`,
       `CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)`,
       `CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token)`,
       `CREATE INDEX IF NOT EXISTS idx_verification_email ON verification_codes(email)`,
       `CREATE INDEX IF NOT EXISTS idx_email_verifications_email ON email_verifications(email)`,
+      `CREATE INDEX IF NOT EXISTS idx_player_notes_author ON player_notes(author_user_id)`,
+      `CREATE INDEX IF NOT EXISTS idx_player_notes_author_target ON player_notes(author_user_id, target_faceit_id)`,
+      `CREATE INDEX IF NOT EXISTS idx_pro_badges_user ON pro_badges_cache(user_id)`,
     ];
 
     for (const sql of statements) {
@@ -169,18 +214,44 @@ export async function ensureAuthSchema(db?: D1Database): Promise<void> {
       }
     }
 
-    const alters = [
-      'ALTER TABLE email_verifications ADD COLUMN salt TEXT',
-      'ALTER TABLE users ADD COLUMN newsletter_subscribed INTEGER DEFAULT 1',
-      'ALTER TABLE users ADD COLUMN avatar_url TEXT',
-      'ALTER TABLE users ADD COLUMN faceit_id TEXT',
-      'ALTER TABLE users ADD COLUMN faceit_nickname TEXT',
-      'ALTER TABLE users ADD COLUMN country TEXT',
-      'ALTER TABLE users ADD COLUMN level INTEGER',
-      'ALTER TABLE users ADD COLUMN elo INTEGER',
+    // Inspect existing users columns via PRAGMA table_info so we only alter missing columns
+    const existingUserColumns = new Set<string>();
+    try {
+      if (typeof db.prepare === 'function') {
+        const pragmaRes = await db.prepare('PRAGMA table_info(users)').all<{ name: string }>();
+        for (const col of pragmaRes?.results || []) {
+          if (col?.name) existingUserColumns.add(col.name);
+        }
+      }
+    } catch {}
+
+    const userAlters: Array<[string, string]> = [
+      ['newsletter_subscribed', 'ALTER TABLE users ADD COLUMN newsletter_subscribed INTEGER DEFAULT 1'],
+      ['avatar_url', 'ALTER TABLE users ADD COLUMN avatar_url TEXT'],
+      ['faceit_id', 'ALTER TABLE users ADD COLUMN faceit_id TEXT'],
+      ['faceit_nickname', 'ALTER TABLE users ADD COLUMN faceit_nickname TEXT'],
+      ['country', 'ALTER TABLE users ADD COLUMN country TEXT'],
+      ['level', 'ALTER TABLE users ADD COLUMN level INTEGER'],
+      ['elo', 'ALTER TABLE users ADD COLUMN elo INTEGER'],
+      ['plan', "ALTER TABLE users ADD COLUMN plan TEXT DEFAULT 'free'"],
+      ['pro_expires_at', 'ALTER TABLE users ADD COLUMN pro_expires_at INTEGER NULL'],
+      ['is_lifetime', 'ALTER TABLE users ADD COLUMN is_lifetime INTEGER DEFAULT 0'],
+      ['subscription_provider', 'ALTER TABLE users ADD COLUMN subscription_provider TEXT NULL'],
+      ['subscription_id', 'ALTER TABLE users ADD COLUMN subscription_id TEXT NULL'],
     ];
 
-    for (const alterSql of alters) {
+    try {
+      if (typeof db.prepare === 'function') {
+        await db.prepare('ALTER TABLE email_verifications ADD COLUMN salt TEXT').run();
+      } else if (typeof db.exec === 'function') {
+        await db.exec('ALTER TABLE email_verifications ADD COLUMN salt TEXT');
+      }
+    } catch {}
+
+    for (const [colName, alterSql] of userAlters) {
+      if (existingUserColumns.size > 0 && existingUserColumns.has(colName)) {
+        continue;
+      }
       try {
         if (typeof db.prepare === 'function') {
           await db.prepare(alterSql).run();

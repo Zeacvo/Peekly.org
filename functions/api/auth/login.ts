@@ -14,6 +14,7 @@ import {
   type DbUser,
   type DbSession,
 } from '../utils/auth.ts';
+import { enforceProExpiration } from '../utils/pro.ts';
 
 interface EventContext {
   request: Request;
@@ -116,6 +117,8 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
       memoryAuthSessions.set(token, session);
     }
 
+    const proStatus = await enforceProExpiration(db, user);
+
     // 4. Set session cookies
     const headers = new Headers();
     headers.set('Content-Type', 'application/json');
@@ -132,6 +135,11 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
       level: user.level || null,
       faceit_connected: Boolean(user.faceit_id || user.faceit_nickname),
       faceit_nickname: user.faceit_nickname || null,
+      plan: proStatus.plan,
+      isPro: proStatus.isPro,
+      isLifetime: proStatus.isLifetime,
+      proExpiresAt: proStatus.expiresAt,
+      sessionToken: token,
     };
     headers.append(
       'Set-Cookie',

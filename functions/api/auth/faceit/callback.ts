@@ -710,6 +710,56 @@ export async function onRequest(context: EventContext): Promise<Response> {
     const isCeo =
       nickname.toLowerCase() === 'zeacvo' || userEmail.toLowerCase() === 'zeacvo@icloud.com';
 
+    // Establish Cloudflare D1 session and fetch actual Pro status before building redirect URL
+    let sessionToken: string | undefined;
+    let plan: 'free' | 'pro' = 'free';
+    let isPro = false;
+    let isLifetime = false;
+    let proExpiresAt: number | null = null;
+
+    if (context.env?.DB) {
+      try {
+        const d1 = context.env.DB as {
+          prepare?: (sql: string) => {
+            bind: (...args: unknown[]) => {
+              first: <T = unknown>() => Promise<T | null>;
+              run: () => Promise<unknown>;
+            };
+          };
+        };
+        if (d1?.prepare) {
+          sessionToken = `ses_${crypto.randomUUID().replace(/-/g, '')}`;
+          const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+          const userRow = await d1
+            .prepare(
+              'SELECT id, plan, is_lifetime, pro_expires_at FROM users WHERE email = ? OR faceit_id = ?'
+            )
+            .bind(userEmail.toLowerCase(), userRecord.guid)
+            .first<{
+              id: string;
+              plan?: string | null;
+              is_lifetime?: number | null;
+              pro_expires_at?: number | null;
+            }>();
+          const userId = userRow?.id || userRecord.guid;
+          if (userRow) {
+            isLifetime = Number(userRow.is_lifetime || 0) === 1;
+            proExpiresAt = userRow.pro_expires_at != null ? Number(userRow.pro_expires_at) : null;
+            const rawPlan = String(userRow.plan || 'free').toLowerCase();
+            isPro = isLifetime || (rawPlan === 'pro' && (proExpiresAt == null || proExpiresAt >= Date.now()));
+            plan = isPro ? 'pro' : 'free';
+            if (!isPro) proExpiresAt = null;
+          }
+          await d1
+            .prepare('INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
+            .bind(sessionToken, userId, expiresAt, Date.now())
+            .run();
+        }
+      } catch (sesErr) {
+        console.warn('[Session] D1 session creation warning:', sesErr);
+      }
+    }
+
     const sessionData = {
       id: userRecord.guid,
       guid: userRecord.guid,
@@ -723,7 +773,11 @@ export async function onRequest(context: EventContext): Promise<Response> {
       faceit_nickname: nickname,
       role: isCeo ? 'OWNER' : 'USER',
       created_at: userRecord.created_at,
-      plan: 'FREE',
+      plan,
+      isPro,
+      isLifetime,
+      proExpiresAt,
+      ...(sessionToken ? { sessionToken } : {}),
     };
 
     // If request originates from extension, redirect to link success completion page
@@ -753,38 +807,11 @@ export async function onRequest(context: EventContext): Promise<Response> {
       'Set-Cookie',
       `peekly_user=${cookieValue}; Path=/; Secure; SameSite=Lax; Max-Age=2592000`
     );
-
-    // Also establish Cloudflare D1 session if available
-    if (context.env?.DB) {
-      try {
-        const d1 = context.env.DB as {
-          prepare?: (sql: string) => {
-            bind: (...args: unknown[]) => {
-              first: <T = unknown>() => Promise<T | null>;
-              run: () => Promise<unknown>;
-            };
-          };
-        };
-        if (d1?.prepare) {
-          const sessionToken = `ses_${crypto.randomUUID().replace(/-/g, '')}`;
-          const expiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
-          const userRow = await d1
-            .prepare('SELECT id FROM users WHERE email = ? OR faceit_id = ?')
-            .bind(userEmail.toLowerCase(), userRecord.guid)
-            .first<{ id: string }>();
-          const userId = userRow?.id || userRecord.guid;
-          await d1
-            .prepare('INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)')
-            .bind(sessionToken, userId, expiresAt, Date.now())
-            .run();
-          headers.append(
-            'Set-Cookie',
-            `peekly_session=${sessionToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`
-          );
-        }
-      } catch (sesErr) {
-        console.warn('[Session] D1 session creation warning:', sesErr);
-      }
+    if (sessionToken) {
+      headers.append(
+        'Set-Cookie',
+        `peekly_session=${sessionToken}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`
+      );
     }
 
     return new Response(null, {

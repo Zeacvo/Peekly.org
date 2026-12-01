@@ -82,6 +82,9 @@ interface UserProfile {
   created_at?: string | number;
   createdAt?: string | number;
   plan?: string;
+  isPro?: boolean;
+  isLifetime?: boolean;
+  proExpiresAt?: number | null;
 }
 
 function getStoredUser(): UserProfile | null {
@@ -1133,7 +1136,13 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
           {/* Persona Card */}
           {/* ========================================================= */}
           <div className={isViewOnly ? "w-full space-y-6" : "lg:col-span-4 space-y-6"}>
-            <div className="bg-[#090909] border border-[#1A1A1F] p-6 relative overflow-hidden">
+            <div
+              className={`bg-[#090909] border p-6 relative overflow-hidden ${
+                displayUser?.isPro || String(displayUser?.plan || '').toLowerCase() === 'pro'
+                  ? 'border-[#FF5500]/70'
+                  : 'border-[#1A1A1F]'
+              }`}
+            >
               {/* Persona Header: Avatar + Nickname + Status */}
               <div className="flex items-start gap-4 mb-5">
                 {/* Avatar with hover pencil overlay & reset action */}
@@ -1205,9 +1214,16 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
 
                 {/* Nickname & Network Status */}
                 <div className="flex-1 min-w-0 flex flex-col justify-center gap-1.5">
-                  <h1 className="text-lg font-bold font-mono text-[#FFFFFF] tracking-normal truncate">
-                    {displayUser?.nickname || (isLoadingTarget ? '...' : '')}
-                  </h1>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h1 className="text-lg font-bold font-mono text-[#FFFFFF] tracking-normal truncate">
+                      {displayUser?.nickname || (isLoadingTarget ? '...' : '')}
+                    </h1>
+                    {(displayUser?.isPro || String(displayUser?.plan || '').toLowerCase() === 'pro') && (
+                      <span className="px-1.5 py-0.5 bg-[#FF5500] text-[#000000] text-[10px] font-mono font-bold leading-none shrink-0 rounded-none">
+                        PRO
+                      </span>
+                    )}
+                  </div>
 
                   {/* Статус онлайн */}
                   <div className="flex items-center gap-2 text-xs font-mono text-[#929292]">
@@ -1413,6 +1429,36 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                       ) : null}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Subscription Status Card (own profile) */}
+              {!isViewOnly && (
+                <div className="mt-4 p-3 bg-[#000000] border border-[#1A1A1F] flex items-center justify-between gap-2 rounded-none">
+                  <div className="flex flex-col">
+                    <span className="text-[10px] font-mono text-[#929292] tracking-wider">
+                      {activeLang === 'ru' ? 'Подписка' : 'Subscription'}
+                    </span>
+                    <span className="text-xs font-mono font-bold text-[#FFFFFF] mt-0.5">
+                      {displayUser?.isPro || String(displayUser?.plan || '').toLowerCase() === 'pro'
+                        ? displayUser?.isLifetime
+                          ? 'Peekly Pro · Lifetime'
+                          : displayUser?.proExpiresAt
+                          ? `Peekly Pro · ${new Date(displayUser.proExpiresAt).toLocaleDateString()}`
+                          : 'Peekly Pro'
+                        : 'Free'}
+                    </span>
+                  </div>
+                  <a
+                    href="/pro"
+                    className="h-7 px-3 flex items-center justify-center text-[10px] font-mono font-bold text-[#000000] bg-[#FFFFFF] hover:bg-[#FF5500] transition-colors rounded-none no-underline shrink-0"
+                  >
+                    {displayUser?.isPro || String(displayUser?.plan || '').toLowerCase() === 'pro'
+                      ? activeLang === 'ru'
+                        ? 'Управление'
+                        : 'Manage'
+                      : 'Upgrade'}
+                  </a>
                 </div>
               )}
 

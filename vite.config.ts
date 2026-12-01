@@ -16,6 +16,12 @@ import { onRequest as onGoogleCallbackRequest } from './functions/api/auth/callb
 import { onRequestGet as onBySlugRequest } from './functions/api/users/by-slug/[slug].ts';
 import { onRequestGet as onUserProfileRequest } from './functions/api/users/profile.ts';
 import { onRequestGet as onOgProfileRequest } from './functions/api/og/profile.ts';
+import { onRequest as onSubscriptionStatusRequest } from './functions/api/subscription/status.ts';
+import { onRequest as onNotesRequest } from './functions/api/notes.ts';
+import { onRequest as onLobbyProUsersRequest } from './functions/api/lobby/pro-users.ts';
+import { onRequest as onGrantProRequest } from './functions/api/admin/grant-pro.ts';
+import { onRequest as onCreateCheckoutRequest } from './functions/api/billing/create-checkout.ts';
+import { onRequest as onBillingWebhookRequest } from './functions/api/webhooks/billing.ts';
 import { onRequestPost as onUpdateProfileRequest } from './functions/api/auth/update-profile.ts';
 import { onRequestPost as onDeleteAccountRequest } from './functions/api/auth/delete-account.ts';
 
@@ -72,6 +78,12 @@ function faceitOAuthDevPlugin(): Plugin {
           url.pathname === '/api/auth/delete-account' ||
           url.pathname === '/api/users/profile' ||
           url.pathname === '/api/og/profile' ||
+          url.pathname === '/api/subscription/status' ||
+          url.pathname === '/api/notes' ||
+          url.pathname === '/api/lobby/pro-users' ||
+          url.pathname === '/api/admin/grant-pro' ||
+          url.pathname === '/api/billing/create-checkout' ||
+          url.pathname === '/api/webhooks/billing' ||
           url.pathname.startsWith('/api/users/by-slug/')
         ) {
           try {
@@ -133,6 +145,18 @@ function faceitOAuthDevPlugin(): Plugin {
               response = await onUserProfileRequest({ request: webReq, env: loadDevVars() });
             } else if (url.pathname === '/api/og/profile') {
               response = await onOgProfileRequest({ request: webReq, env: loadDevVars() });
+            } else if (url.pathname === '/api/subscription/status') {
+              response = await onSubscriptionStatusRequest({ request: webReq, env: loadDevVars() });
+            } else if (url.pathname === '/api/notes') {
+              response = await onNotesRequest({ request: webReq, env: loadDevVars() });
+            } else if (url.pathname === '/api/lobby/pro-users') {
+              response = await onLobbyProUsersRequest({ request: webReq, env: loadDevVars() });
+            } else if (url.pathname === '/api/admin/grant-pro') {
+              response = await onGrantProRequest({ request: webReq, env: loadDevVars() });
+            } else if (url.pathname === '/api/billing/create-checkout') {
+              response = await onCreateCheckoutRequest({ request: webReq, env: loadDevVars() });
+            } else if (url.pathname === '/api/webhooks/billing') {
+              response = await onBillingWebhookRequest({ request: webReq, env: loadDevVars() });
             } else {
               response = await onCallbackRequest({ request: webReq });
             }

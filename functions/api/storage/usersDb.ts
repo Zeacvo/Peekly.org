@@ -14,6 +14,9 @@ export interface PlayerUser {
   created_at: string;
   last_login_at: string;
   plan: 'FREE' | 'PRO';
+  isPro?: boolean;
+  is_lifetime?: boolean;
+  pro_expires_at?: number | null;
   role?: string;
   is_faceit_linked?: boolean;
 }
@@ -58,7 +61,7 @@ export const INITIAL_PLAYERS: PlayerUser[] = [
 ];
 
 // Persistent in-memory fallback store across runtime requests
-const memoryUsers = new Map<string, PlayerUser>(
+export const memoryUsers = new Map<string, PlayerUser>(
   INITIAL_PLAYERS.map((p) => [p.guid, p])
 );
 
@@ -243,6 +246,11 @@ export async function getAllPlayers(env: Record<string, unknown> | undefined): P
             lastLoginIso = createdAtIso;
           }
 
+          const isLifetime = Number(row.is_lifetime || 0) === 1;
+          const expiresAt = row.pro_expires_at != null ? Number(row.pro_expires_at) : null;
+          const rawPlan = String(row.plan || 'free').toLowerCase();
+          const isProActive = isLifetime || (rawPlan === 'pro' && (expiresAt == null || expiresAt >= Date.now()));
+
           d1Users.push({
             guid: String(row.faceit_id || row.guid || row.id || `usr-${email}`),
             nickname,
@@ -257,7 +265,10 @@ export async function getAllPlayers(env: Record<string, unknown> | undefined): P
             level,
             created_at: createdAtIso,
             last_login_at: lastLoginIso,
-            plan: (row.plan === 'PRO' ? 'PRO' : 'FREE'),
+            plan: isProActive ? 'PRO' : 'FREE',
+            isPro: isProActive,
+            is_lifetime: isLifetime,
+            pro_expires_at: expiresAt,
             role: isCeo ? 'OWNER' : String(row.role || 'USER'),
             is_faceit_linked: isFaceitLinked,
           });

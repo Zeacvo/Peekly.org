@@ -15,6 +15,9 @@ export interface PublicPlayerProfile {
   hs_percent: string | null;
   role: string;
   plan: string;
+  isPro?: boolean;
+  isLifetime?: boolean;
+  proExpiresAt?: number | null;
   faceit_connected: boolean;
   faceit_nickname: string | null;
   created_at: string | number | null;
@@ -169,13 +172,16 @@ export async function fetchPublicPlayerProfile(
     elo?: number | null;
     faceit_id?: string | null;
     faceit_nickname?: string | null;
+    plan?: string | null;
+    is_lifetime?: number | null;
+    pro_expires_at?: number | null;
   } | null = null;
 
   if (db) {
     try {
       dbUser = await db
         .prepare(
-          `SELECT id, nickname, email, role, created_at, avatar_url, country, level, elo, faceit_id, faceit_nickname
+          `SELECT id, nickname, email, role, created_at, avatar_url, country, level, elo, faceit_id, faceit_nickname, plan, is_lifetime, pro_expires_at
            FROM users
            WHERE LOWER(nickname) = LOWER(?) OR LOWER(faceit_nickname) = LOWER(?) OR LOWER(id) = LOWER(?)`
         )
@@ -218,6 +224,11 @@ export async function fetchPublicPlayerProfile(
     const avatar = dbUser.avatar_url || liveFaceit?.avatar || '';
     const country = dbUser.country || liveFaceit?.country || null;
 
+    const isLifetime = Number(dbUser.is_lifetime || 0) === 1;
+    const proExpiresAt = dbUser.pro_expires_at != null ? Number(dbUser.pro_expires_at) : null;
+    const rawPlan = String(dbUser.plan || 'free').toLowerCase();
+    const isPro = isLifetime || (rawPlan === 'pro' && (proExpiresAt == null || proExpiresAt >= Date.now()));
+
     return {
       id: dbUser.id,
       guid: dbUser.id,
@@ -231,7 +242,10 @@ export async function fetchPublicPlayerProfile(
       matches: stats.matches,
       hs_percent: stats.hs_percent,
       role: isOwner ? 'OWNER' : dbUser.role || 'USER',
-      plan: isOwner ? 'OWNER' : 'FREE',
+      plan: isPro ? 'pro' : 'free',
+      isPro,
+      isLifetime,
+      proExpiresAt: isPro ? proExpiresAt : null,
       faceit_connected: Boolean(dbUser.faceit_id || dbUser.faceit_nickname || liveFaceit || (elo && elo > 0)),
       faceit_nickname: dbUser.faceit_nickname || liveFaceit?.nickname || dbUser.nickname,
       created_at: dbUser.created_at,
@@ -249,6 +263,14 @@ export async function fetchPublicPlayerProfile(
     const elo = liveFaceit?.elo ?? (fallbackPlayer.elo || null);
     const level = liveFaceit?.level ?? (fallbackPlayer.level || (elo ? calculateFaceitLevel(elo) : null));
 
+    const isPro = Boolean(
+      fallbackPlayer.isPro ||
+        String(fallbackPlayer.plan || '').toLowerCase() === 'pro' ||
+        fallbackPlayer.is_lifetime
+    );
+    const isLifetime = Boolean(fallbackPlayer.is_lifetime);
+    const proExpiresAt = fallbackPlayer.pro_expires_at ?? null;
+
     return {
       id: fallbackPlayer.guid,
       guid: fallbackPlayer.guid,
@@ -262,7 +284,10 @@ export async function fetchPublicPlayerProfile(
       matches: stats.matches,
       hs_percent: stats.hs_percent,
       role: isOwner ? 'OWNER' : fallbackPlayer.role || 'USER',
-      plan: isOwner ? 'OWNER' : fallbackPlayer.plan || 'FREE',
+      plan: isPro ? 'pro' : 'free',
+      isPro,
+      isLifetime,
+      proExpiresAt: isPro ? proExpiresAt : null,
       faceit_connected: Boolean(fallbackPlayer.is_faceit_linked ?? true),
       faceit_nickname: liveFaceit?.nickname || fallbackPlayer.nickname,
       created_at: fallbackPlayer.created_at,

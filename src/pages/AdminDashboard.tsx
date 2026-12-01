@@ -150,6 +150,49 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     targetNickname?: string;
   }>({ isOpen: false, ids: [], isBulk: false });
   const [isDeleting, setIsDeleting] = useState(false);
+  const [grantingProId, setGrantingProId] = useState<string | null>(null);
+
+  const handleGrantPro = async (
+    player: PlayerUser,
+    durationDays: number | 'lifetime' | 'revoke'
+  ) => {
+    setGrantingProId(player.guid);
+    try {
+      const res = await fetch('/api/admin/grant-pro', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-User': currentUser.nickname || 'Zeacvo',
+        },
+        body: JSON.stringify({
+          identifier: player.nickname || player.email,
+          durationDays,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'Failed to update subscription');
+      } else {
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.guid === player.guid || u.nickname.toLowerCase() === player.nickname.toLowerCase()
+              ? {
+                  ...u,
+                  plan: data.user?.isPro ? 'PRO' : 'FREE',
+                  isPro: Boolean(data.user?.isPro),
+                  is_lifetime: Boolean(data.user?.isLifetime),
+                  pro_expires_at: data.user?.expiresAt ?? null,
+                }
+              : u
+          )
+        );
+      }
+    } catch {
+      alert('Network error updating subscription');
+    } finally {
+      setGrantingProId(null);
+    }
+  };
   const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
 
   // Filters & Search
@@ -783,15 +826,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           </div>
                         </td>
 
-                        {/* Col 6: Plan — 100% white */}
+                        {/* Col 6: Plan & Quick Grant Controls */}
                         <td className="py-3 px-4 text-[#FFFFFF] border-r border-dashed border-[#1A1A1F] group/cell hover:bg-white/[0.05] transition-colors">
-                          <div className="flex items-center gap-2">
-                            <span>{player.plan?.toLowerCase() === 'pro' ? 'Pro' : 'Free'}</span>
-                            {renderCopyBtn(
-                              player.plan?.toLowerCase() === 'pro' ? 'Pro' : 'Free',
-                              `plan-${player.guid}`,
-                              currentLang === 'ru' ? 'Копировать тариф' : 'Copy plan'
-                            )}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5">
+                              {player.plan?.toLowerCase() === 'pro' ? (
+                                <span className="px-1.5 py-0.5 bg-[#FF5500] text-[#000000] text-[10px] font-mono font-bold rounded-none">
+                                  PRO
+                                </span>
+                              ) : (
+                                <span className="text-[#929292]">Free</span>
+                              )}
+                              {player.plan?.toLowerCase() === 'pro' && (
+                                <span className="text-[10px] text-[#929292] whitespace-nowrap">
+                                  {(player as PlayerUser & { is_lifetime?: boolean }).is_lifetime
+                                    ? 'Lifetime'
+                                    : (player as PlayerUser & { pro_expires_at?: number | null }).pro_expires_at
+                                    ? formatDateOnly((player as PlayerUser & { pro_expires_at?: number | null }).pro_expires_at)
+                                    : ''}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                disabled={grantingProId === player.guid}
+                                onClick={() => handleGrantPro(player, 30)}
+                                className="px-1.5 py-0.5 text-[10px] font-mono bg-[#000000] border border-[#222228] text-white hover:bg-[#FF5500] hover:text-black hover:border-[#FF5500] transition-colors rounded-none cursor-pointer disabled:opacity-40"
+                                title="Grant PRO 30 days"
+                              >
+                                30d
+                              </button>
+                              <button
+                                type="button"
+                                disabled={grantingProId === player.guid}
+                                onClick={() => handleGrantPro(player, 'lifetime')}
+                                className="px-1.5 py-0.5 text-[10px] font-mono bg-[#000000] border border-[#222228] text-white hover:bg-[#FF5500] hover:text-black hover:border-[#FF5500] transition-colors rounded-none cursor-pointer disabled:opacity-40"
+                                title="Grant PRO Lifetime"
+                              >
+                                Life
+                              </button>
+                              {player.plan?.toLowerCase() === 'pro' && (
+                                <button
+                                  type="button"
+                                  disabled={grantingProId === player.guid}
+                                  onClick={() => handleGrantPro(player, 'revoke')}
+                                  className="px-1.5 py-0.5 text-[10px] font-mono bg-[#000000] border border-[#222228] text-[#929292] hover:bg-white hover:text-black transition-colors rounded-none cursor-pointer disabled:opacity-40"
+                                  title="Reset to FREE"
+                                >
+                                  Free
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </td>
 

@@ -45,6 +45,9 @@ const RegisterPage = lazy(() =>
 const LinkSuccessPage = lazy(() =>
   import('./pages/LinkSuccessPage').then((m) => ({ default: m.LinkSuccessPage }))
 );
+const ProPage = lazy(() =>
+  import('./pages/ProPage').then((m) => ({ default: m.ProPage }))
+);
 
 const checkRoutes = () => {
   try {
@@ -113,6 +116,25 @@ const checkRoutes = () => {
       return {
         isAdmin: false,
         isProfile: true,
+        isLogin: false,
+        isRegister: false,
+        isTerms: false,
+        isPrivacy: false,
+        isAccountPrivacy: false,
+        isChangelog: false,
+        isLinkSuccess: false,
+        featureId: null,
+        isNotFound: false,
+        isAuthError: false,
+        authErrorStatus: '400',
+        authErrorMessage: '',
+      };
+    }
+    if (path === '/pro' || path === '/pro.html' || hash === '#pro') {
+      return {
+        isAdmin: false,
+        isProfile: false,
+        isPro: true,
         isLogin: false,
         isRegister: false,
         isTerms: false,
@@ -253,6 +275,7 @@ export const App: React.FC = () => {
   const [isAccountPrivacy, setIsAccountPrivacy] = useState<boolean>(() => checkRoutes().isAccountPrivacy);
   const [isAdmin, setIsAdmin] = useState<boolean>(() => checkRoutes().isAdmin);
   const [isProfile, setIsProfile] = useState<boolean>(() => checkRoutes().isProfile);
+  const [isPro, setIsPro] = useState<boolean>(() => Boolean((checkRoutes() as { isPro?: boolean }).isPro));
   const [profileKey, setProfileKey] = useState<number>(0);
   const [isLogin, setIsLogin] = useState<boolean>(() => checkRoutes().isLogin);
   const [isRegister, setIsRegister] = useState<boolean>(() => checkRoutes().isRegister);
@@ -283,6 +306,7 @@ export const App: React.FC = () => {
       const routes = checkRoutes();
       setIsAdmin(routes.isAdmin);
       setIsProfile(routes.isProfile);
+      setIsPro(Boolean((routes as { isPro?: boolean }).isPro));
       setProfileKey((k) => k + 1);
       setIsLogin(routes.isLogin);
       setIsRegister(routes.isRegister);
@@ -401,6 +425,7 @@ export const App: React.FC = () => {
     setIsAuthError(false);
     setIsAdmin(false);
     setIsProfile(false);
+    setIsPro(false);
     setIsChangelog(false);
     setIsPrivacy(false);
     setIsAccountPrivacy(false);
@@ -422,6 +447,7 @@ export const App: React.FC = () => {
     setIsAuthError(false);
     setIsAdmin(false);
     setIsProfile(false);
+    setIsPro(false);
     setIsChangelog(false);
     setIsPrivacy(false);
     setIsAccountPrivacy(false);
@@ -443,6 +469,7 @@ export const App: React.FC = () => {
     setIsAuthError(false);
     setIsAdmin(false);
     setIsProfile(false);
+    setIsPro(false);
     setIsChangelog(false);
     setIsPrivacy(false);
     setIsAccountPrivacy(false);
@@ -458,11 +485,35 @@ export const App: React.FC = () => {
     } catch {}
   };
 
+  const handleOpenPro = () => {
+    setActiveFeatureId(null);
+    setIsNotFound(false);
+    setIsAuthError(false);
+    setIsAdmin(false);
+    setIsProfile(false);
+    setIsPro(false);
+    setIsChangelog(false);
+    setIsPrivacy(false);
+    setIsAccountPrivacy(false);
+    setIsTerms(false);
+    setIsLogin(false);
+    setIsRegister(false);
+    setIsLinkSuccess(false);
+    setIsPro(true);
+    try {
+      history.pushState(null, '', '/pro');
+    } catch {}
+    try {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    } catch {}
+  };
+
   const handleOpenProfile = (guid?: string) => {
     setActiveFeatureId(null);
     setIsNotFound(false);
     setIsAuthError(false);
     setIsAdmin(false);
+    setIsPro(false);
     setIsChangelog(false);
     setIsPrivacy(false);
     setIsAccountPrivacy(false);
@@ -491,6 +542,7 @@ export const App: React.FC = () => {
     setIsAuthError(false);
     setIsAdmin(false);
     setIsProfile(false);
+    setIsPro(false);
     setIsChangelog(false);
     setIsPrivacy(false);
     setIsAccountPrivacy(false);
@@ -516,6 +568,7 @@ export const App: React.FC = () => {
           onLanguageChange={handleLanguageChange}
           onGoHome={handleGoHome}
           onOpenChangelog={handleOpenChangelog}
+          onOpenPro={handleOpenPro}
           onOpenProfile={handleOpenProfile}
           onOpenAuthModal={handleOpenLogin}
           onOpenAdmin={() => {
@@ -545,6 +598,12 @@ export const App: React.FC = () => {
               currentLang={currentLang}
               onGoHome={handleGoHome}
               onNavigateProfile={handleOpenProfile}
+            />
+          ) : isPro ? (
+            <ProPage
+              currentLang={currentLang}
+              onBack={handleGoHome}
+              onOpenLogin={handleOpenLogin}
             />
           ) : isProfile ? (
             <ProfilePage
