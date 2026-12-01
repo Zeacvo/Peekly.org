@@ -14,6 +14,8 @@ import { onRequest as onAuthMeRequest } from './functions/api/auth/me.ts';
 import { onRequest as onAuthLogoutRequest } from './functions/api/auth/logout.ts';
 import { onRequest as onGoogleCallbackRequest } from './functions/api/auth/callback/google.ts';
 import { onRequestGet as onBySlugRequest } from './functions/api/users/by-slug/[slug].ts';
+import { onRequestGet as onUserProfileRequest } from './functions/api/users/profile.ts';
+import { onRequestGet as onOgProfileRequest } from './functions/api/og/profile.ts';
 import { onRequestPost as onUpdateProfileRequest } from './functions/api/auth/update-profile.ts';
 import { onRequestPost as onDeleteAccountRequest } from './functions/api/auth/delete-account.ts';
 
@@ -68,6 +70,8 @@ function faceitOAuthDevPlugin(): Plugin {
           url.pathname === '/api/auth/callback/google' ||
           url.pathname === '/api/auth/update-profile' ||
           url.pathname === '/api/auth/delete-account' ||
+          url.pathname === '/api/users/profile' ||
+          url.pathname === '/api/og/profile' ||
           url.pathname.startsWith('/api/users/by-slug/')
         ) {
           try {
@@ -124,7 +128,11 @@ function faceitOAuthDevPlugin(): Plugin {
               response = await onDeleteAccountRequest({ request: webReq, env: {} });
             } else if (url.pathname.startsWith('/api/users/by-slug/')) {
               const slug = decodeURIComponent(url.pathname.replace('/api/users/by-slug/', ''));
-              response = await onBySlugRequest({ request: webReq, params: { slug }, env: {} });
+              response = await onBySlugRequest({ request: webReq, params: { slug }, env: loadDevVars() });
+            } else if (url.pathname === '/api/users/profile') {
+              response = await onUserProfileRequest({ request: webReq, env: loadDevVars() });
+            } else if (url.pathname === '/api/og/profile') {
+              response = await onOgProfileRequest({ request: webReq, env: loadDevVars() });
             } else {
               response = await onCallbackRequest({ request: webReq });
             }
@@ -133,7 +141,7 @@ function faceitOAuthDevPlugin(): Plugin {
             response.headers.forEach((val: string, key: string) => {
               res.setHeader(key, val);
             });
-            const body = await response.text();
+            const body = Buffer.from(await response.arrayBuffer());
             res.end(body);
             return;
           } catch (err) {

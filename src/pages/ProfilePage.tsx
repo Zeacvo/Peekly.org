@@ -16,6 +16,7 @@ import {
   Loader2,
   ArrowLeft,
   Trash2,
+  Share2,
 } from 'lucide-react';
 import type { Language } from '../translations';
 import { profileTranslations } from '../data/profileTranslations';
@@ -58,6 +59,11 @@ interface UserProfile {
   country?: string | null;
   elo?: number | null;
   level?: number | null;
+  kd?: string | null;
+  winrate?: string | null;
+  matches?: string | null;
+  hs_percent?: string | null;
+  is_peekly_user?: boolean;
   faceit_connected?: boolean;
   faceit_disconnected?: boolean;
   faceit_id?: string | null;
@@ -253,6 +259,18 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
   const [statusMessage, setStatusMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarError, setAvatarError] = useState(false);
+  const [copiedProfileLink, setCopiedProfileLink] = useState(false);
+
+  const handleCopyProfileLink = async () => {
+    const nick = displayUser?.nickname;
+    if (!nick) return;
+    const shareUrl = `${window.location.origin}/id/${encodeURIComponent(nick)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedProfileLink(true);
+      setTimeout(() => setCopiedProfileLink(false), 2000);
+    } catch {}
+  };
 
   // Fetch current authenticated user & sync storage
   useEffect(() => {
@@ -1200,30 +1218,114 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({
                         }`}
                       />
                     </div>
-                    <span className="leading-none">{isOnline ? t.online : (t.offline || 'Не в сети')}</span>
+                    <span className="leading-none">
+                      {displayUser?.is_peekly_user === false
+                        ? 'FACEIT CS2'
+                        : isOnline
+                        ? t.online
+                        : t.offline || 'Не в сети'}
+                    </span>
                   </div>
 
                   {/* Дата регистрации */}
-                  <div className="flex items-center gap-2 text-xs font-mono text-[#929292]">
-                    <svg
-                      className="w-3.5 h-3.5 shrink-0 text-[#929292]"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
-                      />
-                    </svg>
-                    <span className="leading-none">
-                      {t.memberSince} {registrationDate}
-                    </span>
-                  </div>
+                  {displayUser?.is_peekly_user !== false && (
+                    <div className="flex items-center gap-2 text-xs font-mono text-[#929292]">
+                      <svg
+                        className="w-3.5 h-3.5 shrink-0 text-[#929292]"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
+                        />
+                      </svg>
+                      <span className="leading-none">
+                        {t.memberSince} {registrationDate}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
+
+              {/* FACEIT CS2 Public Stats Grid */}
+              {isFaceitLinked &&
+                (displayUser?.elo != null ||
+                  displayUser?.level != null ||
+                  displayUser?.kd != null) && (
+                  <div className="grid grid-cols-3 gap-2 mt-4">
+                    <div className="bg-[#000000] border border-[#1A1A1F] p-3 flex flex-col">
+                      <span className="text-[10px] font-mono text-[#929292] tracking-wider">
+                        ELO
+                      </span>
+                      <span className="text-lg font-bold font-mono text-[#FFFFFF] mt-1 leading-none">
+                        {displayUser?.elo != null ? displayUser.elo : '—'}
+                      </span>
+                    </div>
+                    <div className="bg-[#000000] border border-[#1A1A1F] p-3 flex flex-col">
+                      <span className="text-[10px] font-mono text-[#929292] tracking-wider">
+                        LEVEL
+                      </span>
+                      <span
+                        className={`text-lg font-bold font-mono mt-1 leading-none ${
+                          (displayUser?.level ?? 0) >= 8
+                            ? 'text-[#FF5500]'
+                            : 'text-[#FFFFFF]'
+                        }`}
+                      >
+                        {displayUser?.level != null ? displayUser.level : '—'}
+                      </span>
+                    </div>
+                    <div className="bg-[#000000] border border-[#1A1A1F] p-3 flex flex-col">
+                      <span className="text-[10px] font-mono text-[#929292] tracking-wider">
+                        {displayUser?.kd != null
+                          ? 'K/D'
+                          : displayUser?.winrate != null
+                          ? 'WIN RATE'
+                          : 'REGION'}
+                      </span>
+                      <span className="text-lg font-bold font-mono text-[#FFFFFF] mt-1 leading-none">
+                        {displayUser?.kd != null
+                          ? displayUser.kd
+                          : displayUser?.winrate != null
+                          ? `${displayUser.winrate}%`
+                          : displayUser?.country
+                          ? displayUser.country.toUpperCase()
+                          : 'EU'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+              {/* Share Public Profile Button */}
+              {displayUser?.nickname && (
+                <button
+                  type="button"
+                  onClick={handleCopyProfileLink}
+                  className="w-full mt-3 h-9 px-3 flex items-center justify-center gap-2 bg-[#000000] border border-[#1A1A1F] hover:border-[#FF5500] text-xs font-mono text-[#929292] hover:text-[#FFFFFF] transition-colors rounded-none cursor-pointer"
+                >
+                  {copiedProfileLink ? (
+                    <>
+                      <Check className="w-3.5 h-3.5 text-[#FF5500]" />
+                      <span className="text-[#FFFFFF]">
+                        {activeLang === 'ru' ? 'Ссылка скопирована' : 'Profile link copied'}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>
+                        {activeLang === 'ru'
+                          ? `Поделиться · /id/${displayUser.nickname}`
+                          : `Share · /id/${displayUser.nickname}`}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
 
               {/* Integrations Stack: FACEIT, Twitch (hidden in public view if neither connected) */}
               {(!isViewOnly || isFaceitLinked || isTwitchConnected) && (
